@@ -244,53 +244,97 @@ function clean(kind, d) {
   return o
 }
 
-/* ---------- bubbles ---------- */
+/* ---------- bubbles: the physics of the phone app (src/views/bubbles.ts), number for number ---------- */
 var FEELS = ["soap", "jelly", "jar", "water", "billiards", "magnets"]
-// the tasks as circles that fill the space; ones that were there keep their place
+// pull: drift to the middle, keep: speed that survives a frame, bounce: how lively hits are, wall: spring of the edges, gy: gravity
+var FEEL = {
+  soap: { pull: 0.0004, keep: 0.975, bounce: 0.35, wall: 0.008, wallDamp: 0.9, gy: 0, drift: 0.022, wobble: 0.25, max: 16 },
+  jelly: { pull: 0.001, keep: 0.95, bounce: 0.55, wall: 0.025, wallDamp: 0.86, gy: 0, drift: 0.006, wobble: 1, max: 22 },
+  jar: { pull: 0, keep: 0.99, bounce: 0.4, wall: 0.12, wallDamp: 0.72, gy: 0.45, drift: 0, wobble: 0.15, max: 24 },
+  water: { pull: 0, keep: 0.93, bounce: 0.3, wall: 0.02, wallDamp: 0.84, gy: -0.09, drift: 0.03, wobble: 0.4, max: 18 },
+  billiards: { pull: 0, keep: 0.99, bounce: 0.92, wall: 0.14, wallDamp: 0.93, gy: 0, drift: 0, wobble: 0.05, max: 28 },
+  magnets: { pull: 0.0022, keep: 0.92, bounce: 0.3, wall: 0.03, wallDamp: 0.85, gy: 0, drift: 0.004, wobble: 0.3, max: 22, groups: true }
+}
+var SIDE = 56, REACH = 110, TOWARDS = 24, PAD = 12, EDGE = 5
+// the tasks as circles; ones that were there stay the same objects, new ones start in a ring around the middle
 function bubbles(tasks, by, today, w, h, old) {
-  var z = tasks.map(function (t) { return by === "due" ? Math.sqrt(dueWeight(t, today) / 1.2) * 0.95 : [0.7, 1.6, 1.22, 0.92][t.priority] })
-  var area = z.reduce(function (n, x) { return n + x * x }, 0) || 1
-  var unit = Math.min(w * 0.115, Math.sqrt(w * h * 0.6 / (Math.PI * area)))
-  return tasks.map(function (t, i) {
-    var o = old[t.id], r = Math.max(w * 0.042, z[i] * unit)
-    return { id: t.id, s: t.sectionId, r: r, x: o ? o.x : w * (0.1 + 0.8 * ((i * 0.618 + 0.2) % 1)), y: o ? o.y : h * (0.12 + 0.76 * ((i * 0.382 + 0.1) % 1)), vx: o ? o.vx : Math.sin(i * 2.1) * 0.4, vy: o ? o.vy : Math.cos(i * 3.3) * 0.4 }
+  function base(x) { return 10 + 21 * Math.sqrt(x) }
+  var B = tasks.map(function (t, i) {
+    var a = i / Math.max(1, tasks.length) * Math.PI * 2
+    var b = old[t.id] || { id: t.id, r: 6, x: w / 2 + Math.cos(a) * w * 0.36, y: h / 2 + Math.sin(a) * h * 0.36, vx: 0, vy: 0, q: 0, qv: 0, qa: 0, k: 0, a: 0 }
+    b.s = t.sectionId; b.w = by === "due" ? dueWeight(t, today) : PRI_W[t.priority] * 1.1
+    return b
+  })
+  // together they cover under half of the space, so there is room to move
+  var area = B.reduce(function (n, b) { return n + Math.PI * base(b.w) * base(b.w) }, 0) || 1
+  var k = Math.min(1.75, Math.sqrt(w * h * 0.45 / area))
+  B.forEach(function (b) { b.tr = Math.max(16, base(b.w) * k) })
+  return B
+}
+function stir(B) { B.forEach(function (n) { n.vx += (Math.random() - 0.5) * 14; n.vy += (Math.random() - 0.5) * 14 }) }
+// shove the neighbours away from one that was just sent off
+function shockwave(B, n, feel) {
+  B.forEach(function (o) {
+    if (o === n) return
+    var dx = o.x - n.x, dy = o.y - n.y, d = Math.sqrt(dx * dx + dy * dy) || 1, push = Math.max(0, 1 - d / 260) * 14
+    o.vx += dx / d * push; o.vy += dy / d * push; o.qv += push * 0.006 * FEEL[feel].wobble; o.qa = Math.atan2(dy, dx)
   })
 }
-// one frame; returns how much still moves
-function drift(B, w, h, feel, held, time) {
-  var f = { soap: [0, 0.00004, 0.992, 0.5], jelly: [0, 0.0003, 0.97, 0.8], jar: [0.22, 0, 0.985, 0.25], water: [-0.05, 0.00001, 0.97, 0.3], billiards: [0, 0, 0.996, 0.95], magnets: [0, 0.00002, 0.96, 0.3] }[feel] || [0, 0.00004, 0.992, 0.5]
-  var i, j, b, a, e = 0
-  if (feel === "magnets") {
-    var mid = {}
-    B.forEach(function (b) { var m = mid[b.s] || (mid[b.s] = { x: 0, y: 0, n: 0 }); m.x += b.x; m.y += b.y; m.n++ })
-    B.forEach(function (b) { var m = mid[b.s]; b.vx += (m.x / m.n - b.x) * 0.0012; b.vy += (m.y / m.n - b.y) * 0.0012 })
+// let go: it keeps the speed of the hand. trail: where the hand was in the last 90 ms
+function fling(n, trail, feel, now) {
+  var a = trail[0], z = trail[trail.length - 1], top = FEEL[feel].max
+  if (!a || !(z.at > a.at) || now - z.at >= 80) return
+  var f = 16.7 / (z.at - a.at)
+  n.vx = Math.max(-top, Math.min(top, (z.x - a.x) * f)); n.vy = Math.max(-top, Math.min(top, (z.y - a.y) * f))
+}
+// 0: away from the side, 1: letting go here counts
+function nearness(gap, towards) { return Math.max(0, Math.min(1, 1 - (gap - SIDE) / REACH)) * Math.max(0, Math.min(1, towards / TOWARDS)) }
+// one frame. f: how many 60 Hz frames went by, now: ms, target: where the hand holds the bubble called held
+function drift(arr, W, H, feel, held, target, now, f) {
+  var s = FEEL[feel] || FEEL.jelly, i, j, n
+  function ease(rate) { return 1 - Math.pow(1 - rate, f) }
+  var groups = []
+  if (s.groups) { arr.forEach(function (n) { if (groups.indexOf(n.s) < 0) groups.push(n.s) }); groups.sort() }
+  var cols = Math.ceil(Math.sqrt(groups.length || 1)), rows = Math.ceil((groups.length || 1) / cols), keep = Math.pow(s.keep, f), damp = Math.pow(s.wallDamp, f)
+  for (i = 0; i < arr.length; i++) {
+    n = arr[i]
+    n.r += (n.tr - n.r) * ease(0.08)
+    if (n.id === held) { if (target) { n.x += (target.x - n.x) * ease(0.4); n.y += (target.y - n.y) * ease(0.4) } continue }
+    var g = groups.indexOf(n.s), hx = g < 0 ? 0.5 : (g % cols + 0.5) / cols, hy = g < 0 ? 0.5 : (Math.floor(g / cols) + 0.5) / rows
+    n.vx += ((W * hx - n.x) * s.pull + Math.sin(now / 1700 + i * 2.1) * s.drift) * f
+    n.vy += ((H * hy - n.y) * s.pull + Math.cos(now / 2100 + i * 1.3) * s.drift + s.gy) * f
+    // the walls are cushions: a bubble sinks in a little, then is eased back
+    var m = n.r + PAD, ox = n.x < m ? m - n.x : n.x > W - m ? W - m - n.x : 0, oy = n.y < m ? m - n.y : n.y > H - m ? H - m - n.y : 0
+    if (ox) { n.vx = (n.vx + ox * s.wall * f) * damp; if (Math.abs(n.vx) > 2) { n.qv += 0.012 * s.wobble; n.qa = 0 } }
+    if (oy) { n.vy = (n.vy + oy * s.wall * f) * damp; if (Math.abs(n.vy) > 2) { n.qv += 0.012 * s.wobble; n.qa = Math.PI / 2 } }
+    n.vx *= keep; n.vy *= keep
+    n.x += n.vx * f; n.y += n.vy * f
   }
-  for (i = 0; i < B.length; i++) {
-    b = B[i]
-    if (b.id === held) { b.vx = b.vy = 0; continue }
-    b.vx += (w / 2 - b.x) * f[1]; b.vy += (h / 2 - b.y) * f[1] + f[0]
-    if (feel === "water") b.vx += Math.sin(time * 1.3 + b.y * 0.02) * 0.006
-    b.vx = Math.max(-24, Math.min(24, b.vx * f[2])); b.vy = Math.max(-24, Math.min(24, b.vy * f[2]))
-    b.x += b.vx; b.y += b.vy
+  // two passes keep a stack from sinking into itself
+  for (var pass = 0; pass < 2; pass++) for (i = 0; i < arr.length; i++) for (j = i + 1; j < arr.length; j++) {
+    var a = arr[i], b = arr[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 0.01, min = a.r + b.r + 2
+    if (d >= min) continue
+    var nx = dx / d, ny = dy / d, ma = a.id === held ? 0 : 1 / (a.r * a.r), mb = b.id === held ? 0 : 1 / (b.r * b.r), mm = ma + mb || 1, o = (min - d) * 0.3
+    a.x -= nx * o * ma / mm; a.y -= ny * o * ma / mm
+    b.x += nx * o * mb / mm; b.y += ny * o * mb / mm
+    var closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny
+    if (closing <= 0) continue
+    var hit = closing * (1 + (closing > 1 ? s.bounce : 0)) / mm
+    a.vx -= nx * hit * ma; a.vy -= ny * hit * ma
+    b.vx += nx * hit * mb; b.vy += ny * hit * mb
+    if (closing > 1.5) { var q = Math.min(0.03, closing * 0.004) * s.wobble, qa = Math.atan2(ny, nx); a.qv += q; a.qa = qa; b.qv += q; b.qa = qa }
   }
-  for (var k = 0; k < 4; k++) {
-    for (i = 0; i < B.length; i++) for (j = i + 1; j < B.length; j++) {
-      a = B[i]; b = B[j]
-      var dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1, o = a.r + b.r + 2 - d
-      if (o <= 0) continue
-      var nx = dx / d, ny = dy / d, ha = a.id === held, hb = b.id === held
-      a.x -= ha ? 0 : nx * o * (hb ? 1 : 0.5); a.y -= ha ? 0 : ny * o * (hb ? 1 : 0.5)
-      b.x += hb ? 0 : nx * o * (ha ? 1 : 0.5); b.y += hb ? 0 : ny * o * (ha ? 1 : 0.5)
-      var v = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny
-      if (v < 0 && k === 0) { v *= (1 + f[3]) / 2; if (!ha) { a.vx += v * nx; a.vy += v * ny } if (!hb) { b.vx -= v * nx; b.vy -= v * ny } }
-    }
-    for (i = 0; i < B.length; i++) {
-      b = B[i]
-      if (b.id === held) continue
-      if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * f[3] } else if (b.x > w - b.r) { b.x = w - b.r; b.vx = -Math.abs(b.vx) * f[3] }
-      if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy) * f[3] } else if (b.y > h - b.r) { b.y = h - b.r; b.vy = -Math.abs(b.vy) * f[3] }
-    }
+  for (i = 0; i < arr.length; i++) {
+    n = arr[i]
+    // the hard edge, last, because neighbours can push past the cushion
+    var e = (n.id === held ? n.r * 1.08 : n.r) + EDGE, x = Math.max(e, Math.min(W - e, n.x)), y = Math.max(e, Math.min(H - e, n.y))
+    if (x !== n.x) n.vx *= -0.4
+    if (y !== n.y) n.vy *= -0.4
+    n.x = x; n.y = y
+    // a damped spring squeezes along the hit, plus a stretch along the motion
+    n.qv = (n.qv - n.q * 0.12 * f) * Math.pow(0.9, f)
+    n.q += n.qv * f
+    var stretch = n.id === held ? 0 : Math.min(0.22, Math.sqrt(n.vx * n.vx + n.vy * n.vy) * 0.012 * s.wobble), moving = stretch > Math.abs(n.q)
+    n.k = moving ? stretch : -n.q; n.a = moving ? Math.atan2(n.vy, n.vx) : n.qa
   }
-  for (i = 0; i < B.length; i++) e += Math.abs(B[i].vx) + Math.abs(B[i].vy)
-  return e / (B.length || 1)
 }

@@ -279,7 +279,7 @@ Singleton {
       reset(); phase = "link"; token = ""; forget.running = true
     })
   }
-  Process { id: forget; command: ["sh", "-c", "rm -f -- \"$1/token\" \"$1/voice.wav\" \"$1\"/picture-*.jpg", "sh", root.dir] }
+  Process { id: forget; command: ["sh", "-c", "rm -f -- \"$1/token\" \"$1/voice.wav\" \"$1/voice.wav.m4a\" \"$1\"/picture-*.jpg", "sh", root.dir] }
   function reset() { rows = blank(); stamp = {}; outbox = {}; ops = []; hist = []; timer = null; seq = 0; user = ""; loaded = false; save() }
 
   /* ---------- on disk ---------- */

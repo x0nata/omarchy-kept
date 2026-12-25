@@ -8,7 +8,7 @@ Item {
   function on(d) { return Store.todo.filter(function (t) { return t.due === d }) }
   Head {
     id: head
-    small: Look.day(Nav.day, "MMMM yyyy")
+    small: Look.day(Nav.day || Store.today, "MMMM yyyy")
     title: Look.t("page.upcoming")
     Seg { value: root.how; model: ["agenda", "week", "month"].map(function (k) { return { k: k, label: Look.t("upcoming." + k) } }); onPicked: function (k) { Nav.quiet = false; Store.change({ upcoming: k }) } }
   }

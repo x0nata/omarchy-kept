@@ -43,5 +43,6 @@ Singleton {
     go("new")
   }
   function nextView(step) { var l = Store.views, i = l.indexOf(Store.set.view); if (l.length) Store.change({ view: l[(i + step + l.length) % l.length] }) }
-  onDayChanged: { var d = K.parse(day); year = d.getFullYear(); month = d.getMonth() }
+  onDayChanged: { var d = K.parse(day || Store.today); // no day is open: this month
+    year = d.getFullYear(); month = d.getMonth() }
 }

@@ -22,7 +22,8 @@ Item {
   Scroll {
     id: sc
     anchors { top: chips.bottom; topMargin: root.any.length ? Look.px(12) : 0; left: parent.left; right: parent.right; bottom: parent.bottom }
-    Component.onCompleted: Qt.callLater(function () { sc.contentY = Math.max(0, Math.min(sc.contentHeight - sc.height, root.yOf(Store.clock) - sc.height * 0.3)) })
+    // to the hour it is now, once the hours are laid out
+    Timer { interval: 1; running: true; onTriggered: sc.contentY = Math.max(0, Math.min(sc.contentHeight - sc.height, root.yOf(Store.clock) - sc.height * 0.3)) }
     Item {
       width: parent.width
       height: (24 - root.from) * root.hour + Look.px(12)
