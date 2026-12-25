@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "x0nata.kept",
+  "name": "Kept",
+  "version": "1.0.0",
+  "author": "x0nata",
+  "description": "Your Kept tasks, people and vision board as a stack of cards at the edge of the screen",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Kept",
+    "description": "Your Kept tasks, people and vision board as a stack of cards at the edge of the screen",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
