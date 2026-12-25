@@ -16,7 +16,10 @@ Item {
   property double now: 0
   property string feel: Store.set.feel
   property string by: Store.set.bubbles
-  readonly property bool moves: Style.duration(100) > 0
+  // Moving is what this view is, not decoration: it has its own switch and does not follow the one for window animations
+  // (a computer with those off had bubbles that stood still unless held, 2026-12-25).
+  readonly property bool moves: Store.set.float !== false
+  onMovesChanged: { if (moves) K.stir(sim); else rest(); frame++ }
   // the same tasks keep their bubbles, wherever those are flying
   function build() {
     if (field.width < 50 || field.height < 50) return

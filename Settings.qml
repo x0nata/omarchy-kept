@@ -20,6 +20,7 @@ Item {
         Repeater { model: K.VIEWS; delegate: Btn { required property string modelData; kind: "icon"; iconKind: "view"; icon: modelData; tip: Look.t("view." + modelData); on: Store.set.views[modelData] !== false; ink: on ? Look.fg : Look.sub; onClicked: { if (on && Store.views.length < 2) return; var p = {}; p[modelData] = !on; Store.change({ views: K.assign(Store.set.views, p) }) } } }
       }
     }
+    Line { label: Look.t("set.float"); note: Look.t("set.floatText"); Flip { on: Store.set.float; name: Look.t("set.float"); onFlipped: Store.change({ float: !Store.set.float }) } }
     Line { label: Look.t("set.remind"); note: Look.t("set.remindText"); Flip { on: Store.set.remind; name: Look.t("set.remind"); onFlipped: Store.change({ remind: !Store.set.remind }) } }
     Line { label: Look.t("set.refresh"); note: Look.t("set.refreshText"); Flip { on: Store.set.refresh; name: Look.t("set.refresh"); onFlipped: Store.change({ refresh: !Store.set.refresh }) } }
     Line {

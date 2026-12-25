@@ -24,7 +24,7 @@ Singleton {
   property string linkUrl: ""
 
   /* ---------- this computer's own settings ---------- */
-  readonly property var defaults: ({ side: "right", size: 1, radius: 22, bar: "count", view: "list", views: { list: true, bubbles: true, heat: true, day: true, focus: true, matrix: true }, bubbles: "pri", feel: "soap", upcoming: "agenda", vision: "board", people: "chats", groupBy: "date", section: "", board: "", remind: false, refresh: true, timer: 25 })
+  readonly property var defaults: ({ float: true, side: "right", size: 1, radius: 22, bar: "count", view: "list", views: { list: true, bubbles: true, heat: true, day: true, focus: true, matrix: true }, bubbles: "pri", feel: "soap", upcoming: "agenda", vision: "board", people: "chats", groupBy: "date", section: "", board: "", remind: false, refresh: true, timer: 25 })
   property var set: defaults
   function change(p) { set = K.assign(set, p); if (phase !== "start") prefsFile.setText(JSON.stringify(set, null, 1)) }
   readonly property var views: K.VIEWS.filter(function (v) { return set.views[v] !== false })

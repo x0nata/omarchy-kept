@@ -50,7 +50,7 @@
   "step.add": "Add a step", "step.remove": "Remove step",
   "stat.left": { "one": "%1 left", "other": "%1 left" }, "stat.clear": "All clear", "stat.week": { "one": "%1 this week", "other": "%1 this week" }, "stat.done": { "one": "%1 done", "other": "%1 done" }, "stat.goal": "%1% of %2", "stat.dream": "Dream a little",
   "set.bar": "In the bar", "set.bar.icon": "Icon", "set.bar.count": "Count", "set.bar.next": "Next task", "set.side": "Side of the screen", "set.side.left": "Left", "set.side.right": "Right", "set.size": "Text size", "set.size.small": "S", "set.size.normal": "M", "set.size.large": "L", "set.size.huge": "XL", "set.corners": "Corners", "set.views": "Views",
-  "set.remind": "Reminders here too", "set.remindText": "Your phone already tells you. This shows them on this computer as well.",
+  "set.float": "Moving bubbles", "set.floatText": "They float and bounce even when window animations are off.", "set.remind": "Reminders here too", "set.remindText": "Your phone already tells you. This shows them on this computer as well.",
   "set.refresh": "Keep up to date in the background", "set.refreshText": "Asks Kept once a minute while the panel is closed.",
   "set.account": "Your account", "set.synced": "Everything is saved", "set.sending": "Saving", "set.offline": "Offline. Changes wait here until you're back", "open.kept": "Open Kept", "set.leave": "Disconnect", "set.leaveSure": "Yes, disconnect",
   "set.keys": "Keys", "key.new": "new task", "key.cards": "cards", "key.tools": "timer, history, search, settings", "key.view": "next view", "key.search": "search", "key.undo": "undo", "key.rows": "move through tasks", "key.tomorrow": "tomorrow", "key.message": "write a message", "key.close": "back, close",
